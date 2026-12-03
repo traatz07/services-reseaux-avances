@@ -9,7 +9,6 @@
 | **Réalisé par** | [Khadijatou Oumy Traore] (travail individuel) |
 | **Date** | 3 décembre 2026 |
 
-> **État du document.** Les parties 1 à 3 du TP (installation du serveur VNC, connexion directe, tunnel SSH) sont réalisées et documentées ci-dessous. La partie noVNC fait l'objet de la section 7 et sera ajoutée dans une prochaine version.
 
 ---
 
@@ -264,6 +263,117 @@ C'est le problème le plus long. La connexion réussissait (authentification acc
 
 Les deux machines virtuelles étaient en réseau partagé, mais la seconde obtenait « Destination Host Unreachable » en tentant de joindre la première, alors que le Mac joignait la première sans problème. L'échec venait de la seconde machine elle-même (résolution ARP impossible), donc d'un isolement entre machines virtuelles de ce mode réseau, et non d'un pare-feu. Pour ce TP, le Mac a suffi comme client ; ce point devra être traité pour la partie du TP où une machine Linux sert de client.
 
-## 7. noVNC
+## 7. noVNC : accès au bureau distant depuis un navigateur
 
-*Section à compléter : installation de noVNC et de websockify, accès par navigateur, tunnel SSH, réponses aux questions de réflexion.*
+### 7.1 Principe et architecture
+
+noVNC est un client VNC écrit en HTML5 et JavaScript : il s'exécute dans le navigateur, sans logiciel à installer sur la machine cliente. Il ne remplace pas le serveur VNC, qui reste TigerVNC. Un navigateur ne sait pas ouvrir de connexion TCP brute ; il ne parle que HTTP et WebSocket. Or le protocole RFB de VNC circule sur du TCP brut. Il faut donc un intermédiaire, `websockify`, qui reçoit les connexions WebSocket du navigateur et les retransmet en TCP vers le serveur VNC. Dans mon montage, `websockify` joue aussi le rôle de serveur web : il distribue les fichiers de noVNC.
+
+| Composant | Rôle | Port |
+|---|---|---|
+| TigerVNC | Serveur VNC (display `:2`) | 5902 (local uniquement) |
+| websockify | Pont WebSocket vers TCP, et serveur des fichiers de noVNC | 6080 |
+| noVNC | Interface dans le navigateur du Mac | |
+
+### 7.2 Installation
+
+Le sujet propose de cloner le dépôt de noVNC depuis GitHub et d'installer `websockify` avec `pip`. Sur une version récente d'Ubuntu, `pip` est configuré pour refuser les installations globales, car l'environnement Python est géré par `apt` (norme PEP 668). Je n'ai pas testé `pip` ; j'ai suivi l'alternative donnée dans le cours, l'installation par `apt`, plus simple :
+
+```bash
+sudo apt -o Acquire::ForceIPv4=true install novnc websockify -y
+```
+
+![Installation de noVNC et websockify](images/novnc-01-installation.png)
+
+J'ai vérifié la présence de la page `vnc.html` dans `/usr/share/novnc/` et de l'exécutable `websockify` :
+
+```bash
+ls /usr/share/novnc/ | head
+which websockify
+```
+
+![Fichiers de noVNC et chemin de websockify](images/novnc-02-verification.png)
+
+### 7.3 Lancement et accès direct par le navigateur
+
+Le serveur VNC de la partie 3 tourne toujours, en écoute locale sur le port 5902. Je lance `websockify` en lui indiquant le dossier de noVNC, son port d'écoute (6080) et la destination :
+
+```bash
+websockify --web=/usr/share/novnc/ 6080 localhost:5902
+```
+
+Le sujet vise le port 5901 et utilise le script `novnc_proxy` du dépôt cloné ; j'ai gardé 5902, qui correspond à mon display, et lancé `websockify` directement comme dans le cours. La sortie indique qu'il écoute sur le port 6080 et redirige vers `localhost:5902`. Elle précise aussi « No SSL/TLS support » : aucun certificat n'est configuré, donc les échanges avec le navigateur ne seront pas chiffrés.
+
+![Lancement de websockify](images/novnc-03-lancement-websockify.png)
+
+Comme `websockify` se connecte à VNC depuis la machine elle-même, le serveur VNC n'a pas besoin d'être ouvert au réseau : seul le port 6080 est exposé.
+
+Depuis le Mac, j'ai ouvert dans le navigateur :
+
+```
+http://192.168.65.5:6080/vnc.html?host=192.168.65.5&port=6080
+```
+
+La page de noVNC s'affiche avec un bouton « Connecter ».
+
+![Page de connexion de noVNC](images/novnc-04-page-connexion.png)
+
+Après avoir cliqué et saisi le mot de passe VNC, le bureau XFCE de la machine distante apparaît dans l'onglet du navigateur.
+
+![Bureau distant affiché dans le navigateur](images/novnc-05-bureau-distant.png)
+
+J'ai ouvert un terminal dans cette session et lancé `hostname -I`, pour vérifier que le clavier et la souris agissent bien sur la machine distante.
+
+![Test d'interaction dans noVNC](images/novnc-06-test-interaction.png)
+
+La première ligne de connexion du journal de `websockify` provient de `192.168.65.1`, c'est-à-dire du Mac, et mentionne `Plain non-SSL (ws://)` : la connexion WebSocket n'est pas chiffrée.
+
+### 7.4 Sécurisation par tunnel SSH
+
+Pour chiffrer cet accès, je crée un tunnel SSH. Contrairement à la partie 3, le tunnel ne vise plus le port de VNC mais celui de `websockify`, c'est-à-dire le port 6080 :
+
+```bash
+ssh -L 6080:localhost:6080 oumy@192.168.65.5
+```
+
+![Création du tunnel SSH vers le port 6080](images/novnc-07-tunnel-ssh.png)
+
+Le navigateur se connecte alors à `http://localhost:6080/vnc.html`. La page et la session VNC passent par le tunnel, et le bureau s'affiche comme avant.
+
+![Bureau distant dans le navigateur, à travers le tunnel](images/novnc-08-bureau-via-tunnel.png)
+
+Le journal de `websockify` confirme le changement de chemin. La première connexion (03:41) venait de `192.168.65.1`, l'adresse du Mac. Celle de 03:50 vient de `127.0.0.1` : `websockify` reçoit désormais la connexion du relais local de `sshd`, et non plus directement du réseau.
+
+![Journal de websockify : connexions depuis le Mac puis depuis 127.0.0.1](images/novnc-09-journal-websockify.png)
+
+Le message `Plain non-SSL (ws://)` reste affiché dans les deux cas : `websockify` ne chiffre rien lui-même. C'est le tunnel SSH qui protège la liaison entre le Mac et le serveur. Pour une exposition réelle, le cours indique l'autre solution : placer `websockify` derrière un reverse proxy qui gère TLS (`wss://`).
+
+### 7.5 Stabilité du service après redémarrage
+
+Le sujet demande de redémarrer la machine pour voir si VNC et noVNC se relancent automatiquement. Après un `sudo reboot`, aucun processus n'écoute sur les ports 5902 et 6080, alors que le service SSH est actif :
+
+```bash
+ss -tuln | grep -E ':(5902|6080) '
+systemctl is-active ssh
+```
+
+![Après redémarrage : ni VNC ni noVNC, SSH actif](images/novnc-10-apres-redemarrage.png)
+
+Ce résultat est cohérent : j'ai lancé `vncserver` et `websockify` à la main, alors que SSH est un service systemd activé au démarrage. Pour obtenir le même comportement avec VNC et noVNC, il faudrait écrire des unités systemd, ce que je n'ai pas fait car le sujet ne le demande pas.
+
+### 7.6 Questions de réflexion
+
+**Quelle est l'utilité de websockify dans l'architecture de noVNC ?**
+Un navigateur ne peut communiquer qu'en HTTP et en WebSocket, alors que le serveur VNC parle RFB sur du TCP brut. `websockify` fait la traduction entre les deux : il accepte la connexion WebSocket du navigateur et ouvre une connexion TCP vers le serveur VNC. Sans lui, noVNC ne pourrait pas atteindre le serveur. Dans mon montage, il distribue en plus les fichiers de noVNC.
+
+**Quelles sont les différences entre noVNC et les autres clients VNC standards ?**
+Un client standard (RealVNC Viewer, TigerVNC Viewer) est une application installée sur la machine cliente, qui parle RFB directement en TCP. noVNC est un client qui s'exécute dans le navigateur, et il lui faut un pont comme `websockify`. Dans les deux cas, un serveur VNC reste nécessaire côté machine distante ; noVNC n'est qu'une autre façon de s'y connecter.
+
+**Quels sont les avantages et les inconvénients de noVNC par rapport à une application VNC native ?**
+Son principal avantage est de ne rien demander au poste client : un navigateur suffit, sur n'importe quel système, et un seul port web (6080) est à ouvrir. C'est pourquoi on le trouve dans les consoles de machines virtuelles (Proxmox, OpenStack). Ses inconvénients sont un composant supplémentaire à installer et à protéger (`websockify`), l'absence de chiffrement par défaut (la connexion `ws://` observée plus haut), et des performances et fonctionnalités généralement plus limitées qu'un client natif, car tout dépend du navigateur.
+
+## 8. Conclusion
+
+Ce TP m'a permis de mettre en place un accès graphique distant avec TigerVNC et XFCE, de m'y connecter avec un client natif (RealVNC) puis avec un navigateur (noVNC). Les deux connexions directes fonctionnent, mais ni l'une ni l'autre n'est chiffrée : le journal de `websockify` l'affiche explicitement (`ws://`) et RealVNC avertit lui aussi d'une connexion non chiffrée. Le tunnel SSH répond à ce problème : le serveur VNC n'écoute plus qu'en local, et les journaux de SSH, de VNC et de `websockify` montrent que le trafic arrive désormais par le relais local de `sshd`.
+
+La partie la plus formatrice a été l'écran noir. Elle m'a obligé à observer l'état réel des processus et des journaux plutôt qu'à suivre le sujet à la lettre, et à tester des hypothèses, dont l'une (la composition graphique) s'est révélée fausse. Quelques limites subsistent : les services démarrent à la main et pas automatiquement, la seconde machine virtuelle n'a pas pu servir de client en raison de l'isolement du réseau partagé, et je n'ai pas fait d'analyse de paquets pour vérifier le chiffrement, me limitant aux journaux.
