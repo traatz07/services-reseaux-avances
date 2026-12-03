@@ -6,8 +6,8 @@
 | **Enseignant** | Dr GUEYE |
 | **Établissement** | École Supérieure Polytechnique de Dakar (ESP/UCAD), DGI |
 | **Année universitaire** | 2026-2027 |
-| **Réalisé par** | [Khadijatou Oumy Traore] (travail individuel) |
-| **Date** | 3 décembre 2026 |
+| **Réalisé par** | Khadijatou Oumy Traore (travail individuel) |
+
 
 > **État du document.** Les parties 1 à 3 du TP (installation du serveur VNC, connexion directe, tunnel SSH) sont réalisées et documentées ci-dessous. La partie noVNC fait l'objet de la section 7 et sera ajoutée dans une prochaine version.
 
