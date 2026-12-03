@@ -6,8 +6,8 @@
 | **Enseignant** | Dr GUEYE |
 | **Établissement** | École Supérieure Polytechnique de Dakar (ESP/UCAD), DGI |
 | **Année universitaire** | 2026-2027 |
-| **Réalisé par** | [Khadijatou Oumy Traore] (travail individuel) |
-| **Date** | 3 décembre 2026 |
+| **Réalisé par** | Khadijatou Oumy Traore (travail individuel) |
+
 
 
 ---
