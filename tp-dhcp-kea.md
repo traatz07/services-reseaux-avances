@@ -1,6 +1,6 @@
 # TP — Déploiement et pilotage d'un serveur DHCP Kea
 
-**Module :** Services Réseaux Avancés — L3-A GLSI/DGI, ESP
+**Module :** Services Réseaux Avancés — L3 GLSI-A, DGI, ESP
 **Enseignant :** Dr Gueye
 **Auteure :** Khadijatou Oumy Traore
 
