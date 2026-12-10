@@ -2,8 +2,7 @@
 
 **Module :** Services Réseaux Avancés — L3 GLSI/DGI, ESP
 **Enseignant :** Dr Gueye
-**Auteure :** Oumy
-**Date :** 10 décembre 2026
+**Auteure :** Khadijatou Oumy Traore
 
 ---
 
