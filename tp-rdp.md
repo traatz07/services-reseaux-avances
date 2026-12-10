@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Module** | Services Réseaux Avancés (L3-A GLSI) |
+| **Module** | Services Réseaux Avancés (L3 GLSI-A) |
 | **Enseignant** | Dr GUEYE |
 | **Établissement** | École Supérieure Polytechnique de Dakar (ESP/UCAD), DGI |
 | **Année universitaire** | 2026-2027 |
